@@ -17,22 +17,44 @@
 <template>
 	<view class="ithui-content">
 		<view class="withdraw">
+			<!-- 提现渠道选择 -->
 			<view class="withdraw-head">
 				<view class="withdraw-head-to">到账渠道</view>
-				<view class="withdraw-head-way">
-					<view class="withdraw-head-way-1">
-						<image class="way-icon" src="/static/money.png"></image>
-						<text class="way-text">微信零钱</text>
+				<view class="withdraw-channels">
+					<view 
+						v-for="(channel, index) in channels" 
+						:key="index"
+						:class="['channel-item', selectedChannel === index ? 'active' : '']"
+						@click="selectChannel(index)"
+					>
+						<image class="channel-icon" :src="channel.icon"></image>
+						<view class="channel-info">
+							<text class="channel-name">{{ channel.name }}</text>
+							<text class="channel-desc">{{ channel.desc }}</text>
+						</view>
 					</view>
-					<view class="withdraw-head-way-2">仅支持整数，72小时内到账</view>
 				</view>
 			</view>
+
+			<!-- 金额输入区域 -->
 			<view class="withdraw-body">
-				<text>提现金额</text>
 				<view class="input-money">
-					<text class="rmb">￥</text>
-					<input v-model.number="extract" type="text" @focus.prevent="stopKeyborad" class="t-input" />
+					<text class="rmb">¥</text>
+					<view class="t-input">{{ extract || '0' }}</view>
 				</view>
+
+				<!-- 预设金额选项 -->
+				<view class="preset-amounts">
+					<view 
+						v-for="(amount, index) in presetAmounts" 
+						:key="index"
+						class="preset-item"
+						@click="selectPresetAmount(amount)"
+					>
+						{{ amount }}元
+					</view>
+				</view>
+
 				<view class="info-money">
 					<view v-if="is_out">
 						<text class="info-money-num" style="color: #ff1e0f;">输入金额超过可提现余额，账户余额{{ pool }}元</text>
@@ -45,14 +67,17 @@
 						<text class="info-money-all" @click="getAll">全部提现</text>
 					</view>
 				</view>
-				<view :class="'tx' + (is_post ? '-active' : '')"><button @click="handleShowModel">提现</button></view>
+
+				<view :class="['tx' + (is_post ? '-active' : '')]"><button @click="handleShowModel">提现</button></view>
 			</view>
 
+			<!-- 自定义键盘 -->
 			<view :class="['keyboard', keyboradShow ? '' : 'active', isIphoneX ? 'isIphone' : '']">
 				<block v-for="(item, index) in 9" :key="index">
 					<view class="keyboard-item" @tap="keyboradKey(index + 1)">{{ index + 1 }}</view>
 				</block>
-				<view class="keyboard-item hide"></view>
+				<!-- 小数点 -->
+				<view class="keyboard-item" @tap="keyboradKey('.')">.</view>
 				<view class="keyboard-item" @tap="keyboradKey(0)"><text>0</text></view>
 				<view class="keyboard-item delte" @tap="keyboradDel()">
 					<image class="img" src="/static/del.png" mode="aspectFill" :lazy-load="true"></image>
@@ -72,6 +97,36 @@
 	export default {
 		data() {
 			return {
+				// 提现渠道
+				channels: [
+					{
+						name: '微信零钱',
+						icon: '/static/money.png',
+						desc: '24小时内到账，手续费0.1%',
+						fee: 0.1,
+						arrivalTime: '24小时'
+					},
+					{
+						name: '支付宝',
+						icon: '/static/alipay.png',
+						desc: '12小时内到账，手续费0.05%',
+						fee: 0.05,
+						arrivalTime: '12小时'
+					},
+					{
+						name: '银行卡',
+						icon: '/static/bank.png',
+						desc: '1-3个工作日到账，免手续费',
+						fee: 0,
+						arrivalTime: '1-3个工作日'
+					}
+				],
+				selectedChannel: 0,
+
+				// 预设金额
+				presetAmounts: [10, 50, 100, 500, 1000],
+
+				// 其他数据
 				pool: 0,
 				extract: '',
 				service_fee: 0.0,
@@ -107,34 +162,89 @@
 				this.lowest = res.least_money;
 				this.fee = res.fee;
 				this.pool = res.pool;
+				// 初始化时设置默认渠道的手续费
+				this.updateChannelFee();
 				this.$nextTick(() => {
 					this.keyboradShow = true;
 				});
+			},
+
+			// 选择提现渠道
+			selectChannel(index) {
+				this.selectedChannel = index;
+				this.updateChannelFee();
+			},
+
+			// 更新渠道手续费
+			updateChannelFee() {
+				this.fee = this.channels[this.selectedChannel].fee;
+			},
+
+			// 选择预设金额
+			selectPresetAmount(amount) {
+				this.extract = amount.toString();
+				this.checkMoney();
 			},
 			stopKeyborad() {
 				uni.hideKeyboard();
 			},
 			keyboradKey(key) {
-				this.extract = this.extract * 10 + key;
+				// 处理金额输入，支持小数点
+				if (key === '.') {
+					// 已经有小数点了，不允许再输入
+					if (this.extract.includes('.')) {
+						return;
+					}
+					// 如果还没有输入任何数字，前面补0
+					this.extract = this.extract || '0';
+				}
+
+				// 限制小数位数不超过2位
+				if (this.extract.includes('.')) {
+					const parts = this.extract.split('.');
+					if (parts[1].length >= 2 && key !== '.') {
+						return;
+					}
+				}
+
+				// 拼接新的金额
+				this.extract = this.extract + key;
+
+				// 移除开头的0（除了单独的0或0.开头的）
+				if (this.extract.length > 1 && this.extract.startsWith('0') && !this.extract.startsWith('0.')) {
+					this.extract = this.extract.substring(1);
+				}
+
 				this.checkMoney();
 			},
 			keyboradDel() {
-				if (this.extract && this.extract > 0) {
-					let val = parseInt(this.extract / 10);
-					if (val == 0) val = '';
-					this.extract = val;
+				if (this.extract) {
+					// 移除最后一个字符
+					this.extract = this.extract.substring(0, this.extract.length - 1);
+					// 如果移除后为空，设置为''
+					if (this.extract === '') {
+						this.extract = '';
+					}
+					// 如果移除后只剩一个小数点，前面补0
+					if (this.extract === '.') {
+						this.extract = '0.';
+					}
 					this.checkMoney();
 				}
 			},
 			getAll() {
-				this.extract = parseInt(this.pool);
+				// 全部提现时保留小数点后两位
+				this.extract = this.pool.toFixed(2);
 				this.checkMoney();
 			},
 			checkMoney() {
-				if (!this.extract || this.extract < this.lowest) {
+				// 将金额转换为数字进行比较
+				const amount = parseFloat(this.extract) || 0;
+
+				if (amount < this.lowest) {
 					this.is_lowest = true;
 					this.is_post = false;
-				} else if (this.extract > this.pool) {
+				} else if (amount > this.pool) {
 					this.is_out = true;
 					this.is_lowest = false;
 					this.is_post = false;
@@ -143,7 +253,9 @@
 					this.is_lowest = false;
 					this.is_post = true;
 				}
-				if (parseFloat(this.extract).toString() == 'NaN') {
+
+				// 验证金额是否合法
+				if (isNaN(amount)) {
 					this.is_post = false;
 					this.$api.msg('输入金额不合法');
 				}
@@ -216,27 +328,46 @@
 
 					&-to {}
 
-					&-way {
-						display: flex;
-						flex-direction: column;
-						align-content: center;
+					.withdraw-channels {
 						margin-left: 40rpx;
+						width: 100%;
 
-						&-1 {
-							color: #576b95;
+						.channel-item {
+							display: flex;
+							align-items: center;
+							padding: 20rpx;
 							margin-bottom: 20rpx;
+							border: 1rpx solid #eaeef1;
+							border-radius: 8rpx;
+							background: #fff;
+							transition: all 0.3s ease;
 
-							.way-icon {
-								width: 36rpx;
-								height: 36rpx;
-								margin-right: 10rpx;
-								top: 4rpx;
+							&.active {
+								border-color: #07c160;
+								background: rgba(7, 193, 96, 0.05);
 							}
-						}
 
-						&-2 {
-							color: #acacac;
-							font-size: 26rpx;
+							.channel-icon {
+								width: 40rpx;
+								height: 40rpx;
+								margin-right: 20rpx;
+							}
+
+							.channel-info {
+								display: flex;
+								flex-direction: column;
+
+								.channel-name {
+									font-size: 28rpx;
+									color: #333;
+									margin-bottom: 8rpx;
+								}
+
+								.channel-desc {
+									font-size: 24rpx;
+									color: #999;
+								}
+							}
 						}
 					}
 				}
@@ -265,6 +396,30 @@
 							position: relative;
 							left: 3.5%;
 							outline: none;
+						}
+					}
+
+					// 预设金额样式
+					.preset-amounts {
+						display: flex;
+						flex-wrap: wrap;
+						justify-content: space-between;
+						margin: 40rpx 0;
+
+						.preset-item {
+							padding: 20rpx 30rpx;
+							border: 1rpx solid #eaeef1;
+							border-radius: 8rpx;
+							background: #f7f7f7;
+							color: #666;
+							font-size: 26rpx;
+							margin-bottom: 20rpx;
+							transition: all 0.3s ease;
+
+							&:active {
+								transform: scale(0.95);
+								background: #eaeef1;
+							}
 						}
 					}
 

@@ -23,7 +23,7 @@
 			<view class="view-info">
 				<view class="userinfo">
 					<view class="flex">
-						<image class="userinfo-headimg" :src="userData.headimgurl" mode="aspectFill" />
+						<image class="userinfo-headimg" :src="userData.headimgurl" mode="aspectFill" /> 
 						<view class="flex-one">
 							<view class="flex-one-text">用户名：{{ userData.name }}({{ userData.id }})</view>
 							<view class="flex-one-text">手机号：{{ userData.phone }}</view>
@@ -81,6 +81,32 @@
 						</view>
 					</view>
 				</view>
+
+				<!-- 筛选功能 -->
+				<view class="filter-section">
+					<view class="filter-row">
+						<view class="filter-item">
+							<text class="filter-label">类型：</text>
+							<u-picker :show="showTypePicker" :list="typeList" @confirm="onTypeConfirm" @cancel="showTypePicker = false"></u-picker>
+							<view class="filter-select" @click="showTypePicker = true">
+								{{ selectedType }}
+								<text class="filter-arrow">▼</text>
+							</view>
+						</view>
+
+						<view class="filter-item">
+							<text class="filter-label">时间：</text>
+							<u-datetime-picker :show="showTimePicker" type="date" @confirm="onTimeConfirm" @cancel="showTimePicker = false"></u-datetime-picker>
+							<view class="filter-select" @click="showTimePicker = true">
+								{{ selectedTime }}
+								<text class="filter-arrow">▼</text>
+							</view>
+						</view>
+
+						<view class="filter-reset" @click="resetFilter">重置</view>
+					</view>
+				</view>
+
 				<view class="top">
 					<u-subsection :list="tabs" fontSize="32" activeColor="#ff8440" :current="tabIndex"
 						@change="changeTab"></u-subsection>
@@ -89,11 +115,12 @@
 					</u-empty>
 				</view>
 				<view class="list-view">
-					<view class="list-item" v-for="(item, index) in list" :key="index" hover-class="hover"
+					<view class="list-item" v-for="(item, index) in filteredList" :key="index" hover-class="hover"
 						:hover-stay-time="150" bindtap="detail">
 						<view class="content-box">
 							<view class="des-box">
 								<view class="tit">
+									<text class="status-icon">{{ getStatusIcon(item.status) }}</text>
 									{{ item.name }}
 								</view>
 								<view v-if="tabIndex == 3" class="source"
@@ -118,17 +145,26 @@
 	export default {
 		data() {
 			return {
+				// 筛选相关
+				showTypePicker: false,
+				showTimePicker: false,
+				typeList: [['全部', '收入', '提现']],
+				selectedType: '全部',
+				selectedTime: '全部',
+
+				// 列表数据
 				is_withdraw: false,
 				list: [],
+				filteredList: [],
 				userData: {},
 				showModal: false,
 				date: 'incomeMonth',
 				content: `<p><em style="font-style:normal;color:#ff1e0f">可提现余额：</em>当前可以提现的金额</p>
-				          <p><em style="font-style:normal;color:#ff1e0f">即将到账：</em>交易中的金额，交易成功后可提现</p>
-				          <p><em style="font-style:normal;color:#ff1e0f">累计到账：</em>累计交易成功的金额</p>
-				          <p><em style="font-style:normal;color:#ff1e0f">累计提现：</em>累计提现成功的金额</p>
-				          <p><em style="font-style:normal;color:#ff1e0f">*注：所有金额币种均为人民币，单位为元，符号￥</em></p>
-				         `,
+									<p><em style="font-style:normal;color:#ff1e0f">即将到账：</em>交易中的金额，交易成功后可提现</p>
+									<p><em style="font-style:normal;color:#ff1e0f">累计到账：</em>累计交易成功的金额</p>
+									<p><em style="font-style:normal;color:#ff1e0f">累计提现：</em>累计提现成功的金额</p>
+									<p><em style="font-style:normal;color:#ff1e0f">*注：所有金额币种均为人民币，单位为元，符号￥</em></p>
+									`,
 				tabs: ['本月收入', '今日收入', '昨日收入', '提现记录'],
 				tabIndex: 0
 			}
@@ -147,13 +183,98 @@
 				this.tabIndex = 0;
 				this.userData = await this.$api.mock('userData');
 				this.list = await this.$api.mock('incomeMonth');
+				// 初始化数据后应用筛选
+				this.applyFilter();
 			},
 			async getFundList() {
 				this.list = await this.$api.mock(this.date);
+				// 获取数据后应用筛选
+				this.applyFilter();
+			},
+
+			// 应用筛选条件
+			applyFilter() {
+				let filtered = this.list || [];
+
+				// 按类型筛选
+				if (this.selectedType !== '全部') {
+					filtered = filtered.filter(item => {
+						if (this.selectedType === '收入') {
+							// 收入记录：tabIndex不是3（提现记录）且没有status字段
+							return this.tabIndex !== 3 && !item.status;
+						} else if (this.selectedType === '提现') {
+							// 提现记录：tabIndex是3（提现记录）或有status字段
+							return this.tabIndex === 3 || item.status;
+						}
+						return true;
+					});
+				}
+
+				// 按时间筛选
+				if (this.selectedTime !== '全部') {
+					filtered = filtered.filter(item => {
+						// 支持多种时间格式的筛选
+						if (!item.create_time) return false;
+						
+						// 匹配格式：'2023.01.04 15:20' 或 '2023-01-04 15:20'
+						return item.create_time.includes(this.selectedTime.replace('.', '-')) || 
+						       item.create_time.includes(this.selectedTime);
+					});
+				}
+
+				this.filteredList = filtered;
+			},
+
+			// 类型选择确认
+			onTypeConfirm(e) {
+				this.selectedType = e.value[0];
+				this.showTypePicker = false;
+				this.applyFilter();
+			},
+
+			// 时间选择确认
+			onTimeConfirm(e) {
+				// 格式化时间为'2023.01'或'2023.01.04'等
+				const date = e.value;
+				if (date.length === 2) {
+					// 选择的是年月
+					this.selectedTime = `${date[0]}.${date[1].padStart(2, '0')}`;
+				} else if (date.length === 3) {
+					// 选择的是年月日
+					this.selectedTime = `${date[0]}.${date[1].padStart(2, '0')}.${date[2].padStart(2, '0')}`;
+				}
+				this.showTimePicker = false;
+				this.applyFilter();
+			},
+
+			// 重置筛选
+			resetFilter() {
+				this.selectedType = '全部';
+				this.selectedTime = '全部';
+				this.applyFilter();
+			},
+
+			// 获取交易状态图标
+			getStatusIcon(status) {
+				// 根据状态返回不同的图标
+				switch(status) {
+					case 1:
+						return '✓'; // 成功
+					case 2:
+						return '⚪'; // 处理中
+					case 3:
+						return '✗'; // 失败
+					default:
+						return ''; // 无状态
+				}
 			},
 			changeTab(index) {
 				this.tabIndex = index;
-				this.list = []
+				this.list = [];
+				
+				// 重置筛选条件当切换标签时
+				this.resetFilter();
+
 				if (this.tabIndex == 0) {
 					this.date = 'incomeMonth';
 					this.is_withdraw = false;
@@ -167,9 +288,11 @@
 					this.date = 'incomeList';
 					this.is_withdraw = true;
 				}
+
 				uni.showLoading({
 					title: '加载中'
 				});
+				
 				this.getFundList();
 				setTimeout(() => {
 					uni.hideLoading();
@@ -312,13 +435,80 @@
 			}
 
 			.tip {
-				margin-top: 50rpx;
-				display: flex;
-				justify-content: center;
-				align-content: center;
-				font-size: 24rpx;
-				color: #888;
-			}
+					margin-top: 50rpx;
+					display: flex;
+					justify-content: center;
+					align-content: center;
+					font-size: 24rpx;
+					color: #888;
+				}
+
+			// 筛选功能样式
+			.filter-section {
+					padding: 20rpx 28rpx;
+					background: #fff;
+					margin-bottom: 20rpx;
+				}
+
+			.filter-row {
+					display: flex;
+					align-items: center;
+					justify-content: space-between;
+				}
+
+			.filter-item {
+					flex: 1;
+					display: flex;
+					align-items: center;
+					margin-right: 20rpx;
+				}
+
+			.filter-label {
+					font-size: 28rpx;
+					color: #333;
+					margin-right: 10rpx;
+				}
+
+			.filter-select {
+					padding: 10rpx 15rpx;
+					border: 1rpx solid #eaeef1;
+					border-radius: 6rpx;
+					font-size: 26rpx;
+					color: #666;
+					display: flex;
+					align-items: center;
+					justify-content: space-between;
+					min-width: 120rpx;
+				}
+
+			.filter-arrow {
+					font-size: 20rpx;
+					color: #999;
+					margin-left: 5rpx;
+				}
+
+			.filter-reset {
+					padding: 10rpx 20rpx;
+					background: #f5f5f5;
+					border-radius: 6rpx;
+					font-size: 26rpx;
+					color: #666;
+				}
+
+			// 状态图标样式
+			.status-icon {
+					font-size: 24rpx;
+					margin-right: 8rpx;
+					color: #4caf50; // 默认成功颜色
+				
+					&.pending {
+						color: #00b7ff; // 处理中颜色
+					}
+					
+					&.failed {
+						color: #ff1e0f; // 失败颜色
+					}
+				}
 
 		}
 
