@@ -82,32 +82,54 @@
 					</view>
 				</view>
 				<view class="top">
-					<u-subsection :list="tabs" fontSize="32" activeColor="#ff8440" :current="tabIndex"
-						@change="changeTab"></u-subsection>
-					<u-empty v-if="list.length === 0" style="margin-top: 40rpx;" mode="order" text="没有记录" iconSize="140"
-						textSize="32">
-					</u-empty>
-				</view>
-				<view class="list-view">
-					<view class="list-item" v-for="(item, index) in list" :key="index" hover-class="hover"
-						:hover-stay-time="150" bindtap="detail">
-						<view class="content-box">
-							<view class="des-box">
-								<view class="tit">
-									{{ item.name }}
-								</view>
-								<view v-if="tabIndex == 3" class="source"
-									:style="{ color: item.status == 1 ? '#4caf50' : item.status == 2 ? '#00b7ff' : '#ff1e0f' }">
-									提现{{ item.status == 1 ? '成功' : item.status == 2 ? '处理中' : '失败' }}
-								</view>
-								<view class="time">{{ item.create_time }}</view>
-							</view>
+				<u-subsection :list="tabs" fontSize="32" activeColor="#ff8440" :current="tabIndex"
+					@change="changeTab"></u-subsection>
+				<!-- 筛选功能 -->
+				<view class="filter-section">
+					<view class="filter-group">
+						<text class="filter-label">类型筛选：</text>
+						<view class="filter-buttons">
+							<view class="filter-btn" :class="{ active: selectedType === 'all' }" @click="selectType('all')">全部</view>
+							<view class="filter-btn" :class="{ active: selectedType === 'income' }" @click="selectType('income')">收入</view>
+							<view class="filter-btn" :class="{ active: selectedType === 'withdraw' }" @click="selectType('withdraw')">提现</view>
 						</view>
-						<view class="money" :class="{ less: is_withdraw }">
-							{{ is_withdraw ? '-' : '+' }}{{ tabIndex == 3 ? item.real_money : item.money }}
+					</view>
+					<view class="filter-group">
+						<text class="filter-label">时间范围：</text>
+						<view class="filter-buttons">
+							<view class="filter-btn" :class="{ active: selectedTime === 'today' }" @click="selectTime('today')">今日</view>
+							<view class="filter-btn" :class="{ active: selectedTime === 'week' }" @click="selectTime('week')">本周</view>
+							<view class="filter-btn" :class="{ active: selectedTime === 'month' }" @click="selectTime('month')">本月</view>
+							<view class="filter-btn" :class="{ active: selectedTime === 'year' }" @click="selectTime('year')">本年</view>
 						</view>
 					</view>
 				</view>
+				<u-empty v-if="list.length === 0" style="margin-top: 40rpx;" mode="order" text="没有记录" iconSize="140"
+					textSize="32">
+				</u-empty>
+			</view>
+				<view class="list-view">
+				<view class="list-item" v-for="(item, index) in filteredList" :key="index" hover-class="hover"
+					:hover-stay-time="150" bindtap="detail">
+					<view class="content-box">
+						<view class="des-box">
+							<view class="tit">
+								{{ item.name }}
+							</view>
+							<view v-if="tabIndex == 3" class="status-info">
+								<image class="status-icon" :src="getStatusIcon(item.status)"></image>
+								<text class="status-text" :style="{ color: item.status == 1 ? '#4caf50' : item.status == 2 ? '#00b7ff' : '#ff1e0f' }">
+									提现{{ item.status == 1 ? '成功' : item.status == 2 ? '处理中' : '失败' }}
+								</text>
+							</view>
+							<view class="time">{{ item.create_time }}</view>
+						</view>
+					</view>
+					<view class="money" :class="{ less: is_withdraw }">
+						{{ is_withdraw ? '-' : '+' }}{{ tabIndex == 3 ? item.real_money : item.money }}
+					</view>
+				</view>
+			</view>
 				<view class="tip">仅显示近一年内的收支记录</view>
 			</view>
 		</view>
@@ -124,13 +146,16 @@
 				showModal: false,
 				date: 'incomeMonth',
 				content: `<p><em style="font-style:normal;color:#ff1e0f">可提现余额：</em>当前可以提现的金额</p>
-				          <p><em style="font-style:normal;color:#ff1e0f">即将到账：</em>交易中的金额，交易成功后可提现</p>
-				          <p><em style="font-style:normal;color:#ff1e0f">累计到账：</em>累计交易成功的金额</p>
-				          <p><em style="font-style:normal;color:#ff1e0f">累计提现：</em>累计提现成功的金额</p>
-				          <p><em style="font-style:normal;color:#ff1e0f">*注：所有金额币种均为人民币，单位为元，符号￥</em></p>
-				         `,
+					          <p><em style="font-style:normal;color:#ff1e0f">即将到账：</em>交易中的金额，交易成功后可提现</p>
+					          <p><em style="font-style:normal;color:#ff1e0f">累计到账：</em>累计交易成功的金额</p>
+					          <p><em style="font-style:normal;color:#ff1e0f">累计提现：</em>累计提现成功的金额</p>
+					          <p><em style="font-style:normal;color:#ff1e0f">*注：所有金额币种均为人民币，单位为元，符号￥</em></p>
+					         `,
 				tabs: ['本月收入', '今日收入', '昨日收入', '提现记录'],
-				tabIndex: 0
+				tabIndex: 0,
+				// 筛选相关
+			selectedType: 'all',
+			selectedTime: 'all'
 			}
 		},
 		onLoad() {
@@ -150,6 +175,23 @@
 			},
 			async getFundList() {
 				this.list = await this.$api.mock(this.date);
+			},
+			// 类型筛选
+			selectType(type) {
+				this.selectedType = type;
+			},
+			// 时间范围筛选
+			selectTime(time) {
+				this.selectedTime = time;
+			},
+			// 获取状态图标
+			getStatusIcon(status) {
+				switch(status) {
+					case 1: return '/static/success.svg';
+					case 2: return '/static/processing.svg';
+					case 3: return '/static/fail.svg';
+					default: return '';
+				}
 			},
 			changeTab(index) {
 				this.tabIndex = index;
@@ -181,19 +223,65 @@
 				});
 			}
 		},
-		onPullDownRefresh() {
-			uni.showLoading({
-				title: '加载中'
-			});
-			this.showModal = false
-			this.initData();
-			setTimeout(() => {
-				uni.hideLoading();
-			}, 500);
-			setTimeout(function() {
-				uni.stopPullDownRefresh();
-			}, 500);
-		}
+		// 计算属性：筛选后的列表
+			computed: {
+				filteredList() {
+					let filtered = [...this.list];
+					
+					// 类型筛选 - 根据tabIndex判断当前是收入还是提现记录
+					if (this.selectedType !== 'all') {
+						// 提现记录有real_money字段，收入记录没有
+						filtered = filtered.filter(item => {
+							if (this.selectedType === 'income') {
+								return !item.real_money; // 没有real_money字段的是收入记录
+							} else if (this.selectedType === 'withdraw') {
+								return !!item.real_money; // 有real_money字段的是提现记录
+							}
+							return true;
+						});
+					}
+					
+					// 时间范围筛选
+					if (this.selectedTime !== 'all') {
+						const now = new Date();
+						filtered = filtered.filter(item => {
+							const itemDate = new Date(item.create_time);
+							
+							if (this.selectedTime === 'today') {
+								return itemDate.toDateString() === now.toDateString();
+							} else if (this.selectedTime === 'week') {
+								const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - now.getDay());
+								return itemDate >= weekStart;
+							} else if (this.selectedTime === 'month') {
+								const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+								return itemDate >= monthStart;
+							} else if (this.selectedTime === 'year') {
+								const yearStart = new Date(now.getFullYear(), 0, 1);
+								return itemDate >= yearStart;
+							}
+							return true;
+						});
+					}
+					
+					return filtered;
+				}
+			},
+			onPullDownRefresh() {
+				uni.showLoading({
+					title: '加载中'
+				});
+				this.showModal = false;
+				this.initData();
+				// 重置筛选条件
+				this.selectedType = 'all';
+				this.selectedTime = 'month';
+				setTimeout(() => {
+					uni.hideLoading();
+				}, 500);
+				setTimeout(function() {
+					uni.stopPullDownRefresh();
+				}, 500);
+			}
 	}
 </script>
 
@@ -312,13 +400,80 @@
 			}
 
 			.tip {
-				margin-top: 50rpx;
-				display: flex;
-				justify-content: center;
-				align-content: center;
-				font-size: 24rpx;
-				color: #888;
-			}
+					margin-top: 50rpx;
+					display: flex;
+					justify-content: center;
+					align-content: center;
+					font-size: 24rpx;
+					color: #888;
+				}
+
+				// 筛选功能样式
+				.filter-section {
+					padding: 20rpx 28rpx;
+					background-color: #f7f7f7;
+					border-radius: 10rpx;
+					margin: 20rpx 28rpx;
+				}
+
+				.filter-group {
+					margin-bottom: 20rpx;
+					
+					&:last-child {
+						margin-bottom: 0;
+					}
+				}
+
+				.filter-label {
+					display: block;
+					font-size: 26rpx;
+					color: #666;
+					margin-bottom: 15rpx;
+				}
+
+				.filter-buttons {
+					display: flex;
+					flex-wrap: wrap;
+					gap: 15rpx;
+				}
+
+				.filter-btn {
+					padding: 12rpx 25rpx;
+					background-color: #fff;
+					border: 1rpx solid #eaeef1;
+					border-radius: 25rpx;
+					font-size: 24rpx;
+					color: #666;
+					cursor: pointer;
+					transition: all 0.2s;
+
+					&:active {
+						background-color: #e0e0e0;
+					}
+
+					&.active {
+						background-color: #ff8440;
+						border-color: #ff8440;
+						color: #fff;
+					}
+				}
+
+				// 状态图标样式
+				.status-info {
+					display: flex;
+					align-items: center;
+					margin: 12rpx 0;
+				}
+
+				.status-icon {
+					width: 24rpx;
+					height: 24rpx;
+					margin-right: 8rpx;
+				}
+
+				.status-text {
+					font-size: 26rpx;
+				}
 
 		}
 
