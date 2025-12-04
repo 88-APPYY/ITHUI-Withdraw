@@ -17,6 +17,15 @@
 <template>
 	<view class="ithui-content">
 		<view class="withdraw">
+			<!-- 提现进度条 -->
+			<view class="withdraw-progress" v-if="showProgress">
+				<view class="progress-label">提现进度</view>
+				<view class="progress-bar">
+					<view class="progress-bar-fill" :style="{ width: progressPercent + '%' }"></view>
+				</view>
+				<view class="progress-text">{{ progressText }}</view>
+			</view>
+
 			<view class="withdraw-head">
 				<view class="withdraw-head-to">到账渠道</view>
 				<view class="withdraw-head-way">
@@ -34,17 +43,26 @@
 					<input v-model.number="extract" type="text" @focus.prevent="stopKeyborad" class="t-input" />
 				</view>
 				<view class="info-money">
-					<view v-if="is_out">
-						<text class="info-money-num" style="color: #ff1e0f;">输入金额超过可提现余额，账户余额{{ pool }}元</text>
-					</view>
-					<view v-else-if="is_lowest">
-						<text class="info-money-num" style="color: #ff1e0f;">最低{{ lowest }}元起提现，账户余额{{ pool }}元</text>
-					</view>
-					<view v-else>
-						<text class="info-money-num">当前可提现余额{{ pool }}元，</text>
-						<text class="info-money-all" @click="getAll">全部提现</text>
-					</view>
+						<view v-if="is_out" class="info-money-error">
+							<text class="info-money-num">输入金额超过可提现余额，账户余额{{ pool }}元</text>
+							<view class="info-money-question" @click="showLimitModal('out')" title="查看规则">?</view>
+						</view>
+						<view v-else-if="is_lowest" class="info-money-error">
+							<text class="info-money-num">最低{{ lowest }}元起提现，账户余额{{ pool }}元</text>
+							<view class="info-money-question" @click="showLimitModal('lowest')" title="查看规则">?</view>
+						</view>
+						<view v-else>
+							<text class="info-money-num">当前可提现余额{{ pool }}元，</text>
+							<text class="info-money-all" @click="getAll">全部提现</text>
+						</view>
 				</view>
+				
+				<!-- 限制规则弹窗 -->
+				<u-modal :show="showLimitModalFlag" title="提现规则" confirmText="我已知晓" @confirm="showLimitModalFlag = false" confirmColor="#ff1e0f">
+					<view class="slot-content">
+						<rich-text :nodes="limitModalContent"></rich-text>
+					</view>
+				</u-modal>
 				<view :class="'tx' + (is_post ? '-active' : '')"><button @click="handleShowModel">提现</button></view>
 			</view>
 
@@ -71,24 +89,30 @@
 <script>
 	export default {
 		data() {
-			return {
-				pool: 0,
-				extract: '',
-				service_fee: 0.0,
-				showModal: false,
-				is_out: false,
-				is_lowest: false,
-				is_post: false,
-				lowest: 0,
-				fee: 0,
-				money: '',
-				real_money: '',
-				keyboradShow: false,
-				isIphoneX: false,
-				isRefuse: false,
-				content: ""
-			};
-		},
+					return {
+						pool: 0,
+						extract: '',
+						service_fee: 0.0,
+						showModal: false,
+						showProgress: false,
+						progressPercent: 0,
+						progressText: '',
+						is_out: false,
+						is_lowest: false,
+						is_post: false,
+						lowest: 0,
+						fee: 0,
+						money: '',
+						real_money: '',
+						keyboradShow: false,
+						isIphoneX: false,
+						isRefuse: false,
+						content: "",
+						// 限制规则弹窗数据
+						showLimitModalFlag: false,
+						limitModalContent: ""
+					};
+				},
 		watch: {
 			extract(oldVal, newVal) {}
 		},
@@ -102,10 +126,19 @@
 			}, 500);
 		},
 		methods: {
+			// 显示限制规则弹窗
+			showLimitModal(type) {
+					if (type === 'out') {
+						this.limitModalContent = `<p>提现金额不能超过可提现余额。</p><p>您当前的可提现余额为${this.pool}元。</p>`;
+					} else if (type === 'lowest') {
+						this.limitModalContent = `<p>提现最低金额为${this.lowest}元。</p><p>您当前的账户余额为${this.pool}元，不足最低提现金额。</p>`;
+					}
+					this.showLimitModalFlag = true;
+				},
 			async initData() {
-				const res = await this.$api.mock('pool');
-				this.lowest = res.least_money;
-				this.fee = res.fee;
+					const res = await this.$api.mock('pool');
+					this.lowest = res.least_money;
+					this.fee = res.fee;
 				this.pool = res.pool;
 				this.$nextTick(() => {
 					this.keyboradShow = true;
@@ -166,17 +199,38 @@
 				this.showModal = false;
 				if (this.isRefuse) return;
 				this.isRefuse = true;
-				setTimeout(() => {
-					uni.showToast({
-						title: "提现申请已提交，等待审核",
-						mask: false,
-						icon: 'none'
-					});
-				}, 500);
-				setTimeout(() => {
-					uni.navigateBack();
-				}, 1000);
+				
+				// 显示提现进度条
+				this.showProgress = true;
+				this.updateProgress();
 			}
+		
+		// 更新提现进度
+		updateProgress() {
+			const steps = [
+				{ percent: 25, text: '提现申请已提交' },
+				{ percent: 50, text: '正在审核中' },
+				{ percent: 75, text: '审核通过，正在处理' },
+				{ percent: 100, text: '提现成功' }
+			];
+
+			let currentStep = 0;
+			const interval = setInterval(() => {
+				if (currentStep < steps.length) {
+					this.progressPercent = steps[currentStep].percent;
+					this.progressText = steps[currentStep].text;
+					currentStep++;
+				} else {
+					clearInterval(interval);
+					// 进度完成后显示成功通知并返回首页
+					setTimeout(() => {
+						// 显示成功横幅通知
+						getApp().showBannerNotification('success', '提现成功！金额将在72小时内到账。', 5000);
+						uni.navigateBack();
+					}, 1000);
+				}
+			}, 1000);
+		}
 		},
 		onPullDownRefresh() {
 			this.extract = '';
@@ -194,6 +248,42 @@
 <style>
 	page {
 		background-color: #ededed;
+	}
+
+	/* 提现进度条样式 */
+	.withdraw-progress {
+		padding: 20rpx;
+		background-color: #fff;
+		margin-bottom: 20rpx;
+		border-radius: 10rpx;
+	}
+
+	.progress-label {
+		font-size: 28rpx;
+		color: #333;
+		margin-bottom: 10rpx;
+	}
+
+	.progress-bar {
+		width: 100%;
+		height: 20rpx;
+		background-color: #f0f0f0;
+		border-radius: 10rpx;
+		overflow: hidden;
+		margin-bottom: 10rpx;
+	}
+
+	.progress-bar-fill {
+		height: 100%;
+		background-color: #4caf50;
+		border-radius: 10rpx;
+		transition: width 0.5s ease;
+	}
+
+	.progress-text {
+		font-size: 26rpx;
+		color: #666;
+		text-align: center;
 	}
 </style>
 
@@ -280,7 +370,30 @@
 						&-all {
 							color: #576b95;
 						}
-					}
+				}
+
+				// 错误提示样式
+				.info-money-error {
+						display: flex;
+						align-items: center;
+						color: #ff1e0f;
+						font-weight: bold;
+
+						.info-money-question {
+							width: 30rpx;
+							height: 30rpx;
+							border-radius: 50%;
+							background-color: #ff1e0f;
+							color: white;
+							font-size: 20rpx;
+							font-weight: bold;
+							display: flex;
+							align-items: center;
+							justify-content: center;
+							margin-left: 10rpx;
+							cursor: pointer;
+						}
+				}
 
 					.tx {
 						button {

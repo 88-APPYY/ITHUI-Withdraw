@@ -4,6 +4,7 @@
   "description": "ITHUI，一个页面轮子，仅此而已！",
   "main": "main.js",
   "scripts": {
+    "dev": "uni",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [
