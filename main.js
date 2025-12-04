@@ -22,18 +22,21 @@ const app = new Vue({
 app.$mount()
 // #endif
 
+// #ifndef VUE3
+import uView from 'uview-ui'
+Vue.use(uView)
+uni.$u.config.unit = 'rpx'
+// #endif
+
 // #ifdef VUE3
-import {
-	createSSRApp
-} from 'vue'
+import { createSSRApp } from 'vue'
+import uView from 'uview-ui'
 export function createApp() {
 	const app = createSSRApp(App)
+	app.use(uView)
+	uni.$u.config.unit = 'rpx'
 	return {
 		app
 	}
 }
 // #endif
-
-import uView from 'uview-ui'
-Vue.use(uView)
-uni.$u.config.unit = 'rpx'

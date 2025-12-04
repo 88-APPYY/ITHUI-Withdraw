@@ -98,5 +98,6 @@ export default {
 	incomeToday: income.today,
 	incomeYesterday: income.yesterday,
 	incomeList: income.list,
+	withdrawList: income.list,
 	pool
 }
