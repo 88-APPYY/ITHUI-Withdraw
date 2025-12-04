@@ -1,17 +1,40 @@
 {
   "name": "ithui-withdraw",
   "version": "1.0.0",
-  "description": "ITHUI，一个页面轮子，仅此而已！",
+  "description": "ITHUI提现页面组件，支持深色模式和响应式布局",
   "main": "main.js",
   "scripts": {
+    "dev": "uni",
+    "build": "uni build",
+    "build:h5": "uni build:h5",
+    "build:mp-weixin": "uni build:mp-weixin",
+    "build:mp-alipay": "uni build:mp-alipay",
+    "build:mp-baidu": "uni build:mp-baidu",
+    "build:mp-toutiao": "uni build:mp-toutiao",
+    "build:mp-qq": "uni build:mp-qq",
+    "build:mp-360": "uni build:mp-360",
+    "build:app-plus": "uni build:app-plus",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [
-    "ITHUI"
+    "ITHUI",
+    "withdraw",
+    "uni-app",
+    "uview-ui"
   ],
   "author": "",
   "license": "ISC",
   "dependencies": {
     "uview-ui": "^2.0.31"
-  }
+  },
+  "devDependencies": {
+    "@dcloudio/types": "^3.0.0",
+    "@dcloudio/uni-cli-shared": "^3.0.0",
+    "@dcloudio/vite-plugin-uni": "^3.0.0",
+    "vite": "^4.0.0"
+  },
+  "browserslist": [
+    "Android >= 4.4",
+    "ios >= 9"
+  ]
 }

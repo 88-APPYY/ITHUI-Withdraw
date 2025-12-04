@@ -1,6 +1,10 @@
 {
 	"easycom": {
-		"^u-(.*)": "uview-ui/components/u-$1/u-$1.vue"
+		"^u-(.*)": "uview-ui/components/u-$1/u-$1.vue",
+		"autoscan": true,
+		"custom": {
+			"^uni-(.*)": "@dcloudio/uni-ui/lib/uni-$1/uni-$1.vue"
+		}
 	},
 	"pages": [ //pages数组中第一项表示应用启动页，参考：https://uniapp.dcloud.io/collocation/pages
 		{
@@ -10,13 +14,33 @@
 				"navigationStyle": "custom",
 				// #endif
 				"enablePullDownRefresh": true,
-				"navigationBarTitleText": "我的余额"
+				"navigationBarTitleText": "我的余额",
+				"backgroundColor": "#F8F8F8",
+				"onReachBottomDistance": 50,
+				"mp-weixin": {
+					"navigationBarTitleText": "我的余额",
+					"enablePullDownRefresh": true
+				},
+				"mp-alipay": {
+					"navigationBarTitleText": "我的余额",
+					"enablePullDownRefresh": true
+				}
 			}
 		}, {
 			"path": "pages/withdraw/index",
 			"style": {
 				"enablePullDownRefresh": true,
-				"navigationBarTitleText": "余额提现"
+				"navigationBarTitleText": "余额提现",
+				"backgroundColor": "#F8F8F8",
+				"onReachBottomDistance": 50,
+				"mp-weixin": {
+					"navigationBarTitleText": "余额提现",
+					"enablePullDownRefresh": true
+				},
+				"mp-alipay": {
+					"navigationBarTitleText": "余额提现",
+					"enablePullDownRefresh": true
+				}
 			}
 		}
 	],
@@ -24,7 +48,52 @@
 		"navigationBarTextStyle": "black",
 		"navigationBarTitleText": "ITHUI",
 		"navigationBarBackgroundColor": "#F8F8F8",
-		"backgroundColor": "#F8F8F8"
+		"backgroundColor": "#F8F8F8",
+		"enablePullDownRefresh": false,
+		"onReachBottomDistance": 50,
+		"mp-weixin": {
+			"navigationBarTitleText": "ITHUI",
+			"navigationBarBackgroundColor": "#F8F8F8",
+			"navigationBarTextStyle": "black"
+		},
+		"mp-alipay": {
+			"navigationBarTitleText": "ITHUI",
+			"navigationBarBackgroundColor": "#F8F8F8",
+			"navigationBarTextStyle": "black"
+		}
 	},
-	"uniIdRouter": {}
+	"uniIdRouter": {},
+	"tabBar": {
+		"color": "#7A7E83",
+		"selectedColor": "#3cc51f",
+		"borderStyle": "black",
+		"backgroundColor": "#ffffff",
+		"list": [
+			{
+				"pagePath": "pages/index/index",
+				"iconPath": "static/images/home.png",
+				"selectedIconPath": "static/images/home-active.png",
+				"text": "首页"
+			},
+			{
+				"pagePath": "pages/withdraw/index",
+				"iconPath": "static/images/withdraw.png",
+				"selectedIconPath": "static/images/withdraw-active.png",
+				"text": "提现"
+			}
+		]
+	},
+	"condition": {
+		"current": 0,
+		"list": [
+			{
+				"name": "首页",
+				"path": "pages/index/index"
+			},
+			{
+				"name": "提现页面",
+				"path": "pages/withdraw/index"
+			}
+		]
+	}
 }
