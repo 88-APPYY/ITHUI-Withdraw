@@ -58,38 +58,73 @@ const income = {
 	list: [{
 		order_no: 202305062515763,
 		name:'提现成功',
-		real_money: '20.00',
+		real_money: 20.00,
 		money: 27.88,
 		status: 1,
 		create_time: '2023.01.02 12:36'
 	}, {
 		order_no: 202305062515778,
 		name:'提现成功',
-		real_money: '50.00',
+		real_money: 50.00,
 		money: 58.63,
 		status: 1,
 		create_time: '2023.01.03 11:36'
 	}, {
-		order_no: 202305062515778,
+		order_no: 202305062515779,
 		name:'提现审核中',
-		real_money: '50.00',
+		real_money: 50.00,
 		money: 58.63,
 		status: 2,
 		create_time: '2023.01.03 11:36'
 	}, {
-		order_no: 202305062515778,
+		order_no: 202305062515780,
 		name:'系统判定为作弊',
-		real_money: '50.00',
+		real_money: 50.00,
 		money: 58.63,
 		status: 3,
 		create_time: '2023.01.03 11:36'
 	}]
 }
 
+// 提现渠道数据
+const withdrawalChannels = [
+	{
+		id: 1,
+		name: '微信零钱',
+		icon: '/static/money.png',
+		feeRate: 0.1,
+		arrivalTime: '72小时内到账',
+		isCommon: true,
+		maxAmount: 50000,
+		minAmount: 10
+	},
+	{
+		id: 2,
+		name: '支付宝',
+		icon: '/static/alipay.png',
+		feeRate: 0.15,
+		arrivalTime: '24小时内到账',
+		isCommon: false,
+		maxAmount: 100000,
+		minAmount: 10
+	},
+	{
+		id: 3,
+		name: '银行卡',
+		icon: '/static/bank.png',
+		feeRate: 0,
+		arrivalTime: '1-3个工作日到账',
+		isCommon: false,
+		maxAmount: 200000,
+		minAmount: 50
+	}
+]
+
 const pool = {
-	pool: "128.28",
+	pool: 128.28,
 	least_money: 10,
-	fee: "20",
+	fee: 20,
+	channels: withdrawalChannels
 }
 
 export default {
@@ -98,5 +133,6 @@ export default {
 	incomeToday: income.today,
 	incomeYesterday: income.yesterday,
 	incomeList: income.list,
-	pool
+	pool,
+	withdrawalChannels
 }
